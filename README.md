@@ -2,7 +2,7 @@
 
 **Veja quanto contexto veio do cache e estime o impacto da sua sessão de programação.**
 
-[English](README.en.md) · [Instalação](#instalação) · [Como calculamos](docs/METODOLOGIA.md) · [Download](https://github.com/Samuel-Kepler/llm-eco-footprint-mcp/releases/tag/v0.4.2)
+[English](README.en.md) · [Instalação](#instalação) · [Como calculamos](docs/METODOLOGIA.md) · [Download](https://github.com/Samuel-Kepler/ecopulse/releases/tag/v0.4.3)
 
 ![EcoPulse no Codex: a resposta termina e o cartão mostra tokens, cache, água, energia e emissões](docs/media/ecopulse.gif)
 
@@ -17,17 +17,17 @@ Use **Node.js 24 ou 26**. Para plugins, tenha Git e o cliente atualizado. Escolh
 ### Codex
 
 ```sh
-codex plugin marketplace add Samuel-Kepler/llm-eco-footprint-mcp --ref v0.4.2
-codex plugin add ecopulse@samuel-local
+codex plugin marketplace add Samuel-Kepler/ecopulse
+codex plugin add ecopulse@samuel-kepler
 ```
 
-Reabra o Codex, entre em `/hooks` → **Stop** e revise o comando do EcoPulse antes de confiar. Ao terminar uma resposta com uso registrado, procure o cartão. `plugin contents changed`? Feche o cliente, abra uma nova sessão e revise de novo. Atualizações podem exigir nova aprovação. Não desative a proteção. Para conferir a instalação: `codex plugin list --marketplace samuel-local`.
+Reabra o Codex, entre em `/hooks` → **Stop** e revise o comando do EcoPulse antes de confiar. Ao terminar uma resposta com uso registrado, procure o cartão. `plugin contents changed`? Feche o cliente, abra uma nova sessão e revise de novo. Atualizações podem exigir nova aprovação. Não desative a proteção. Para conferir a instalação: `codex plugin list --marketplace samuel-kepler`.
 
 ### Claude Code
 
 ```sh
-claude plugin marketplace add Samuel-Kepler/llm-eco-footprint-mcp
-claude plugin install ecopulse@samuel-local
+claude plugin marketplace add Samuel-Kepler/ecopulse
+claude plugin install ecopulse@samuel-kepler
 ```
 
 Reinicie e use `/ecopulse:eco`. O hook salva um resumo local; o cartão automático da captura é do Codex.
@@ -35,7 +35,7 @@ Reinicie e use `/ecopulse:eco`. O hook salva um resumo local; o cartão automát
 ### Terminal e painel offline
 
 ```sh
-npm install -g --ignore-scripts https://github.com/Samuel-Kepler/llm-eco-footprint-mcp/releases/download/v0.4.2/llm-eco-footprint-mcp-0.4.2.tgz
+npm install -g --ignore-scripts https://github.com/Samuel-Kepler/ecopulse/releases/download/v0.4.3/llm-eco-footprint-mcp-0.4.3.tgz
 ecopulse report
 ecopulse dashboard --region brazil
 ```
@@ -48,7 +48,11 @@ ecopulse week --agent claude
 ecopulse share --period week
 ```
 
-Para remover: `codex plugin remove ecopulse@samuel-local`, `claude plugin uninstall ecopulse@samuel-local` ou `npm uninstall -g llm-eco-footprint-mcp`, conforme sua instalação. Os dados locais ficam separados.
+Para remover: `codex plugin remove ecopulse@samuel-kepler`, `claude plugin uninstall ecopulse@samuel-kepler` ou `npm uninstall -g llm-eco-footprint-mcp`, conforme sua instalação. Os dados locais ficam separados.
+
+### Atualizando a partir da versão 0.4.2
+
+Se já usa o catálogo `samuel-local`, não mantenha dois hooks ativos. Para migrar, remova apenas o plugin antigo no cliente correspondente (`codex plugin remove ecopulse@samuel-local` ou `claude plugin uninstall ecopulse@samuel-local`), instale pelo novo catálogo acima e revise o hook. Seu histórico em `~/.ecopulse` é independente do catálogo. O nome técnico do pacote da CLI e do servidor MCP continua `llm-eco-footprint-mcp` por compatibilidade.
 
 ## Desenvolvimento
 
@@ -61,7 +65,7 @@ npm run eco -- report
 npm run eco -- dashboard --region brazil
 ```
 
-O painel é uma página HTML offline, não um servidor. Use as setas para escolher água, energia ou emissões e clique em **Exportar PNG** para gerar o cartão sem caminhos, nomes de modelo ou identificadores. Atualize executando o comando novamente. O painel abre a semana por padrão e mostra o histórico inteiro se a semana estiver vazia. Para um pacote instalável, `npm pack` e `npm install -g ./llm-eco-footprint-mcp-0.4.2.tgz`. Isso instala o comando `ecopulse` no PATH; a instalação global é opcional. Não é necessário baixar pacotes com nomes parecidos do registro.
+O painel é uma página HTML offline, não um servidor. Use as setas para escolher água, energia ou emissões e clique em **Exportar PNG** para gerar o cartão sem caminhos, nomes de modelo ou identificadores. Atualize executando o comando novamente. O painel abre a semana por padrão e mostra o histórico inteiro se a semana estiver vazia. Para um pacote instalável, `npm pack` e `npm install -g ./llm-eco-footprint-mcp-0.4.3.tgz`. Isso instala o comando `ecopulse` no PATH; a instalação global é opcional. Não é necessário baixar pacotes com nomes parecidos do registro.
 
 | Comando depois de `npm run eco --` | Resultado |
 |---|---|
@@ -81,10 +85,10 @@ Depois do build, execute **apenas para o cliente escolhido** na raiz. O build pr
 
 ```sh
 claude plugin marketplace add .
-claude plugin install ecopulse@samuel-local
+claude plugin install ecopulse@samuel-kepler
 # ou
 codex plugin marketplace add .
-codex plugin add ecopulse@samuel-local
+codex plugin add ecopulse@samuel-kepler
 ```
 
 Reinicie o cliente e confira a aprovação dos hooks. No Codex, use `/hooks` para revisar o comando Stop antes de confiar nele. Sem aprovação, ele não roda. Claude: `/ecopulse:eco`. Codex: selecione a skill `eco` do plugin Ecopulse. O hook `Stop` só processa `transcript_path` se o cliente fornecer um JSONL compatível no diretório autorizado. Grava o resumo local `claude-last.json` ou `codex-last.json`, sem inserir texto no contexto do modelo. No Codex, o evento Stop mostra um cartão cumulativo da sessão pelo canal de avisos (`systemMessage`), não um erro. Para ocultá-lo, defina `ECOPULSE_QUIET=1` antes de abrir o Codex. O cartão é estático; para acompanhar com animação, rode `node dist/cli.js watch --agent codex --project` em outro terminal na raiz do repositório. O monitor acompanha a sessão com uso mais recente no projeto. Em terminais estreitos ou com `ECOPULSE_REDUCED_MOTION=1`, a animação pode ser omitida. Se indisponível, use `watch` em outro terminal. A CLI e o hook não fazem chamadas ao modelo; invocar uma skill pelo cliente pode usar tokens.
@@ -110,8 +114,8 @@ Projeto desenvolvido no curso **IA para Devs — Programadores do Amanhã**. A f
 Requisitos: Node.js 24 ou 26 (LTS) e Claude Code instalado.
 
 ```bash
-git clone https://github.com/Samuel-Kepler/llm-eco-footprint-mcp.git
-cd llm-eco-footprint-mcp
+git clone https://github.com/Samuel-Kepler/ecopulse.git
+cd ecopulse
 npm install
 npm run build
 ```
@@ -138,7 +142,7 @@ Se você quiser usar o servidor a partir de **outro** diretório (não este
 repositório), registre com o caminho absoluto do seu clone:
 
 ```bash
-claude mcp add eco-footprint -- node /caminho/absoluto/para/llm-eco-footprint-mcp/dist/index.js
+claude mcp add eco-footprint -- node /caminho/absoluto/para/ecopulse/dist/index.js
 ```
 
 **Alternativa (Claude Desktop):** adicione o mesmo comando em
@@ -310,7 +314,7 @@ Veja a [metodologia e as fontes](docs/METODOLOGIA.md). Valores por consulta de o
 ## Estrutura do servidor original
 
 ```
-llm-eco-footprint-mcp/
+ecopulse/
 ├── package.json
 ├── tsconfig.json
 ├── README.md
