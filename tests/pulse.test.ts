@@ -234,6 +234,23 @@ test("CLI e statusline usam somente a sessao autorizada, sem ANSI em pipes", () 
     const hook = run(["hook"], JSON.stringify({ transcript_path: file }));
     expect(hook.status).toBe(0);
     expect(hook.stdout).toBe("");
+    const payload = JSON.stringify({
+      hook_event_name: "Stop",
+      transcript_path: file,
+    });
+    const notice = run(["hook"], payload);
+    expect(notice.stdout).toContain("systemMessage");
+    const msg = JSON.parse(notice.stdout);
+    expect(Object.keys(msg)).toEqual(["systemMessage"]);
+    expect(msg.systemMessage).toMatch(/EcoPulse.*455 tokens/);
+    expect(msg.systemMessage.split("\n")).toHaveLength(5);
+    for (const unit of ["💧", "⚡", "🌱", "mL", "Wh", "g CO₂e", "% cache"])
+      expect(msg.systemMessage).toContain(unit);
+    expect(msg.systemMessage).not.toMatch(/\[|evaporative/);
+    expect(msg.systemMessage).not.toMatch(/rollout|jsonl|\x1b/);
+    expect(run(["hook"], payload.replace("Stop", "SessionStart")).stdout).toBe(
+      "",
+    );
     expect(
       JSON.parse(readFileSync(join(root, "codex-last.json"), "utf8")).tokens,
     ).toBe(455);

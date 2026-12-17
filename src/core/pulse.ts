@@ -29,8 +29,61 @@ const fmt = (n: number) =>
   n.toLocaleString("pt-BR", { maximumSignificantDigits: 4 });
 const span = (r: Range, u: string) =>
   `~${fmt(r.central)} ${u}  [${fmt(r.min)} - ${fmt(r.max)}]`;
+export function stopCard(r: Summary) {
+  const level = Math.min(
+    3,
+    Math.ceil((3 * r.water.central) / (1000 * BOTTLE_VOLUME_L)),
+  );
+  const row = (n: number) => (level >= n ? "│≈≈≈│" : "│   │");
+  const estimate = (value: number) =>
+    value > 0 && value < 0.01
+      ? "<0,01"
+      : "≈" + value.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  // Codex 0.178: “Hook · ” na primeira linha, duas colunas nas demais.
+  return [
+    `╭───╮  EcoPulse · ${r.tokens.toLocaleString("pt-BR")} tokens`,
+    `${row(3)}  💧 ${estimate(r.water.central)} mL`,
+    `${row(2)}  ⚡ ${estimate(r.energy.central)} Wh`,
+    `${row(1)}  🌱 ${estimate(r.carbon.central)} g CO₂e`,
+    `╰───╯  ${fmt(r.cache * 100)}% cache`,
+  ].join("\n     ");
+}
 export function short(r: Summary) {
   return `EcoPulse | ${span(r.water, "mL")} | ~${fmt(r.energy.central)} Wh | ~${fmt(r.carbon.central)} g CO2e${r.fallback ? " *medium" : ""}`;
+}
+// Visual only (TTY interativo): cores por metrica e barras animadas pelo progresso p.
+// O comprimento da barra e uma escala de log decorativa, nao uma medicao.
+const C = {
+  water: "\x1b[36m",
+  energy: "\x1b[33m",
+  carbon: "\x1b[32m",
+  brand: "\x1b[1;35m",
+  dim: "\x1b[2m",
+  off: "\x1b[0m",
+};
+const bar = (p: number, central: number, width = 12) => {
+  const level = Math.min(1, Math.log10(1 + Math.max(0, central)) / 3);
+  const on = Math.round(Math.min(1, Math.max(0, p)) * level * width);
+  return `[${"=".repeat(on)}${".".repeat(width - on)}]`;
+};
+export function animated(r: Summary, p: number) {
+  const meters: Record<number, [string, number]> = {
+    3: [C.water, r.water.central],
+    4: [C.energy, r.energy.central],
+    5: [C.carbon, r.carbon.central],
+  };
+  return frame(r, p)
+    .split("\n")
+    .map((line, i) => {
+      const glass = C.water + line.slice(0, 15) + C.off;
+      const label = line.slice(15);
+      if (i === 0) return glass + C.brand + "(~) " + label + C.off;
+      const m = meters[i];
+      if (m) return glass + m[0] + label + " " + bar(p, m[1]) + C.off;
+      if (i < 11) return glass + label;
+      return C.dim + line + C.off;
+    })
+    .join("\n");
 }
 export function frame(r: Summary, p: number) {
   const bottles = r.water.central / (BOTTLE_VOLUME_L * 1000);

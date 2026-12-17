@@ -6,7 +6,14 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { RegionEnum, CoolingSystemEnum } from "./types/index.js";
 import { collect, locations, projectKey } from "./session/history.js";
-import { select, summary, frame, short } from "./core/pulse.js";
+import {
+  select,
+  summary,
+  frame,
+  short,
+  animated,
+  stopCard,
+} from "./core/pulse.js";
 import { dashboard } from "./dashboard.js";
 const print = (s: string) => process.stdout.write(s + "\n");
 const help = `EcoPulse | Estimativas locais a partir dos tokens registrados
@@ -66,10 +73,16 @@ async function main() {
   const region = RegionEnum.parse(v.region ?? "global"),
     cooling = CoolingSystemEnum.parse(v.cooling ?? "evaporative");
   const paths = locations();
+  let showCard = false;
   let only: string | undefined;
   if (action === "status" || action === "hook") {
     if (process.stdin.isTTY) return;
-    only = JSON.parse(readFileSync(0, "utf8"))?.transcript_path;
+    const payload = JSON.parse(readFileSync(0, "utf8"));
+    only = payload?.transcript_path;
+    showCard =
+      payload?.hook_event_name === "Stop" &&
+      !payload?.agent_id &&
+      process.env.ECOPULSE_QUIET !== "1";
     if (typeof only !== "string" || !only) return;
   }
   const tty =
@@ -121,6 +134,8 @@ async function main() {
           JSON.stringify({ ...r, estimated: true, at: rows[0].at }),
           { mode: 0o600 },
         );
+        if (showCard && r.agents[0] === "codex")
+          print(JSON.stringify({ systemMessage: stopCard(r) }));
         return;
       }
       if (action === "status") return print(short(r));
@@ -130,23 +145,29 @@ async function main() {
         if (tty && watch) process.stdout.write("\x1b[2J\x1b[H");
         if (
           tty &&
-          !watch &&
+          !v.once &&
           !process.env.ECOPULSE_REDUCED_MOTION &&
-          process.stdout.rows > 15
+          process.stdout.rows > 15 &&
+          animated(r, 1)
+            .split("\n")
+            .slice(0, 11)
+            .every(
+              (line) =>
+                line.replace(/\x1b\[[0-9;]*m/g, "").length <
+                process.stdout.columns,
+            )
         ) {
           for (let i = 0; i < 12; i++) {
             process.stdout.write(
-              "\x1b[36m" +
-                frame(r, i / 12)
-                  .split("\n")
-                  .slice(0, 11)
-                  .join("\n") +
-                "\x1b[0m\x1b[10A\r",
+              animated(r, i / 12)
+                .split("\n")
+                .slice(0, 11)
+                .join("\n") + "\x1b[0m\x1b[10A\r",
             );
             await wait(48);
           }
         }
-        print(frame(r, 1));
+        print(tty ? animated(r, 1) : frame(r, 1));
         prev = signature;
       }
     }

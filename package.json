@@ -1,6 +1,7 @@
 {
   "name": "llm-eco-footprint-mcp",
-  "version": "0.3.0",
+  "version": "0.4.2",
+  "license": "MIT",
   "description": "EcoPulse: local Claude Code & Codex usage reports, scenario estimates and MCP server",
   "type": "module",
   "bin": {

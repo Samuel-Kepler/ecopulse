@@ -44,6 +44,18 @@ try {
   await page.screenshot({ path: join(dir, "mobile.png"), fullPage: true });
   await page.goto(pathToFileURL(join(dir, "share.html")).href);
   assert(await page.isVisible("#card"));
+  const image = () => page.locator("#card").evaluate((c) => c.toDataURL());
+  const first = await image();
+  for (const title of ["Energia", "Emissões", "Água"]) {
+    await page.locator("#next").click({ timeout: 1200 });
+    assert.match(await text("slide"), new RegExp(title));
+    assert.equal((await image()) === first, title === "Água");
+  }
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
   assert.deepEqual(errors, []);
   console.info(
     "OK: desktop, mobile, motion, offline, filtros, exportacao e cartao.",
