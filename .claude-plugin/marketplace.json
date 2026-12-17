@@ -1,0 +1,14 @@
+{
+  "name": "samuel-local",
+  "description": "EcoPulse local plugins",
+  "owner": {
+    "name": "Samuel Kepler"
+  },
+  "plugins": [
+    {
+      "name": "ecopulse",
+      "source": "./plugins/ecopulse",
+      "description": "Relatorios locais de tokens, agua, energia e carbono. Sem telemetria externa."
+    }
+  ]
+}

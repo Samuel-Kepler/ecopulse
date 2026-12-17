@@ -1,7 +1,7 @@
-import { readFile, readdir, stat } from "node:fs/promises";
+import { readFile, readdir, stat, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { isSafeModelName } from "../types/index.js";
+import { isSafeModelName, MAX_TOTAL_TOKENS } from "../types/index.js";
 
 /**
  * Leitor dos logs locais (.jsonl) do Claude Code.
@@ -75,8 +75,14 @@ async function resolveProjectDir(projectPath: string): Promise<string> {
 
 async function listSessionFiles(projectDir: string): Promise<string[]> {
   try {
-    const files = await readdir(projectDir);
-    return files.filter((f) => f.endsWith(".jsonl"));
+    const base = await realpath(getClaudeConfigDir());
+    const projects = await realpath(path.dirname(projectDir));
+    assertWithinBase(base, projects);
+    assertWithinBase(projects, await realpath(projectDir));
+    const files = await readdir(projectDir, { withFileTypes: true });
+    return files
+      .filter((f) => f.isFile() && f.name.endsWith(".jsonl"))
+      .map((f) => f.name);
   } catch {
     return [];
   }
@@ -92,7 +98,9 @@ async function pickSessionFiles(
   if (sessionId) {
     // basename() remove qualquer componente de diretorio (ex.: "../../x"),
     // impedindo que session_id escape do diretorio do projeto.
-    const safeName = path.basename(sessionId.endsWith(".jsonl") ? sessionId : `${sessionId}.jsonl`);
+    const safeName = path.basename(
+      sessionId.endsWith(".jsonl") ? sessionId : `${sessionId}.jsonl`,
+    );
     const target = path.join(projectDir, safeName);
     assertWithinBase(projectDir, target);
     return allFiles.includes(safeName) ? [safeName] : [];
@@ -106,7 +114,10 @@ async function pickSessionFiles(
 
   // Sem session_id nem since: usa a sessao mais recente (por mtime).
   const withStats = await Promise.all(
-    allFiles.map(async (f) => ({ f, mtime: (await stat(path.join(projectDir, f))).mtimeMs })),
+    allFiles.map(async (f) => ({
+      f,
+      mtime: (await stat(path.join(projectDir, f))).mtimeMs,
+    })),
   );
   withStats.sort((a, b) => b.mtime - a.mtime);
   return withStats.length > 0 ? [withStats[0].f] : [];
@@ -143,7 +154,11 @@ export async function readClaudeCodeSessionUsage(options: {
   since?: string;
 }): Promise<SessionUsageResult> {
   const projectDir = await resolveProjectDir(options.projectPath);
-  const sessionFiles = await pickSessionFiles(projectDir, options.sessionId, options.since);
+  const sessionFiles = await pickSessionFiles(
+    projectDir,
+    options.sessionId,
+    options.since,
+  );
 
   const sinceTime = options.since ? Date.parse(options.since) : undefined;
 
@@ -175,13 +190,31 @@ export async function readClaudeCodeSessionUsage(options: {
         continue;
       }
 
-      if (record.type !== "assistant" || !record.message?.usage) continue;
+      if (!record || record.type !== "assistant" || !record.message?.usage)
+        continue;
 
       if (sinceTime !== undefined) {
         const ts = record.timestamp ? Date.parse(record.timestamp) : NaN;
         if (Number.isNaN(ts) || ts < sinceTime) continue;
       }
 
+      const u = record.message.usage;
+      if (
+        typeof u !== "object" ||
+        [
+          u.input_tokens,
+          u.output_tokens,
+          u.cache_read_input_tokens,
+          u.cache_creation_input_tokens,
+        ].some(
+          (n) =>
+            n !== undefined &&
+            (!Number.isSafeInteger(n) || n < 0 || n > MAX_TOTAL_TOKENS),
+        )
+      ) {
+        malformedLinesIgnored++;
+        continue;
+      }
       const messageId = record.message.id;
       if (messageId) {
         if (seenMessageIds.has(messageId)) {
@@ -195,24 +228,33 @@ export async function readClaudeCodeSessionUsage(options: {
       // um id plausivel (allow-list), senao vira "desconhecido".
       const rawModel = record.message.model;
       const model =
-        typeof rawModel === "string" && isSafeModelName(rawModel) ? rawModel : "desconhecido";
+        typeof rawModel === "string" &&
+        isSafeModelName(rawModel) &&
+        !Object.hasOwn(Object.prototype, rawModel)
+          ? rawModel
+          : "desconhecido";
       const usage = record.message.usage;
 
       if (!entriesByModel[model]) entriesByModel[model] = emptyUsage(model);
       entriesByModel[model].input_tokens += usage.input_tokens ?? 0;
       entriesByModel[model].output_tokens += usage.output_tokens ?? 0;
-      entriesByModel[model].cache_read_tokens += usage.cache_read_input_tokens ?? 0;
-      entriesByModel[model].cache_write_tokens += usage.cache_creation_input_tokens ?? 0;
+      entriesByModel[model].cache_read_tokens +=
+        usage.cache_read_input_tokens ?? 0;
+      entriesByModel[model].cache_write_tokens +=
+        usage.cache_creation_input_tokens ?? 0;
     }
   }
 
-  const totals = Object.values(entriesByModel).reduce<UsageEntry>((acc, entry) => {
-    acc.input_tokens += entry.input_tokens;
-    acc.output_tokens += entry.output_tokens;
-    acc.cache_read_tokens += entry.cache_read_tokens;
-    acc.cache_write_tokens += entry.cache_write_tokens;
-    return acc;
-  }, emptyUsage("total"));
+  const totals = Object.values(entriesByModel).reduce<UsageEntry>(
+    (acc, entry) => {
+      acc.input_tokens += entry.input_tokens;
+      acc.output_tokens += entry.output_tokens;
+      acc.cache_read_tokens += entry.cache_read_tokens;
+      acc.cache_write_tokens += entry.cache_write_tokens;
+      return acc;
+    },
+    emptyUsage("total"),
+  );
 
   return {
     entries_by_model: entriesByModel,

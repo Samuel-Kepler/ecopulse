@@ -1,25 +1,41 @@
 {
   "name": "llm-eco-footprint-mcp",
-  "version": "0.2.0",
-  "description": "Servidor MCP para estimativa de pegada hidrica, energetica e de carbono do uso de LLMs (com foco no Claude Code)",
+  "version": "0.3.0",
+  "description": "EcoPulse: local Claude Code & Codex usage reports, scenario estimates and MCP server",
   "type": "module",
   "bin": {
-    "eco-footprint-mcp": "dist/index.js"
+    "eco-footprint-mcp": "dist/index.js",
+    "ecopulse": "dist/cli.js"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/plugin.mjs",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eco": "node dist/cli.js",
+    "prepack": "npm run build"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.12.0",
-    "zod": "^3.24.0"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^20.14.0",
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
     "typescript": "^5.5.0",
-    "tsx": "^4.16.0",
-    "vitest": "^2.0.0"
-  }
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "files": [
+    "dist",
+    "ui",
+    "plugins",
+    "README.en.md",
+    "docs"
+  ]
 }

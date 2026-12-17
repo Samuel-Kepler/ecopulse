@@ -1,0 +1,17 @@
+{
+  "name": "samuel-local",
+  "plugins": [
+    {
+      "name": "ecopulse",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ecopulse"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

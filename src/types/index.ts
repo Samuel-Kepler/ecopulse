@@ -24,7 +24,7 @@ export const ModelNameSchema = z
 // Mensagem de erro fixa para enums: o padrao do Zod inclui "received '<valor>'",
 // o que devolveria ao assistente o texto que o chamador enviou.
 const enumErrorMap = (field: string, options: readonly string[]) => ({
-  errorMap: () => ({ message: `${field} invalido; use um de: ${options.join(", ")}` }),
+  error: () => ({ message: `${field} invalido; use um de: ${options.join(", ")}` }),
 });
 
 const COOLING_SYSTEMS = ["evaporative", "hybrid", "closed_loop", "direct_to_chip"] as const;

@@ -1,31 +1,66 @@
-# llm-eco-footprint-mcp
+# EcoPulse
 
-Servidor MCP (Model Context Protocol) em TypeScript/Node.js que estima a
-pegada ecológica (água, energia e carbono) do uso de LLMs — com uma
-ferramenta dedicada a medir o consumo **real** de uma sessão do Claude Code.
+[English](README.en.md) · [Metodologia](#premissas-e-fontes) · [Plugins](#plugins-locais)
 
-Projeto desenvolvido como atividade do curso **IA para Devs — Programadores
-do Amanhã (PDA)**.
+**Quantos tokens viraram trabalho novo e quantos vieram do cache?** O EcoPulse lê os contadores de Claude Code e Codex e simula um cenário de uso de energia, água e carbono. Funciona localmente sem API, conta ou serviço em nuvem. O servidor MCP original continua disponível.
 
-## Que problema este projeto resolve
+> Tokens são registros de uso, inclusive cache. Impacto ambiental é uma faixa ilustrativa, nunca uma medição. Não use os números como inventário certificado ou para comparar a eficiência real de provedores. A localização da instalação é desconhecida.
 
-Cada vez que alguém conversa com uma inteligência artificial, os computadores
-que respondem gastam energia e água para funcionar e para se manter frios, e
-quase ninguém sabe quanto. Este projeto cria uma ferramenta que olha o uso
-real de quem programa com o Claude Code e mostra, em linguagem simples, quanta
-água, energia e emissão de carbono aquele trabalho provavelmente custou, com
-comparações do dia a dia, como garrafas de água. Isso importa porque ninguém
-reduz o que não consegue enxergar, e ajuda a PDA e seus alunos a usar IA com
-mais consciência. Os números são estimativas honestas, não medições exatas, e a
-ferramenta sempre avisa isso.
+## Início rápido
 
-> ⚠️ **Os valores são sempre faixas de estimativa (mín/central/máx), nunca
-> medições.** Não existem dados oficiais públicos de energia por token para
-> os modelos Claude. Veja a seção [Premissas e fontes](#premissas-e-fontes).
+Com Node.js 24 ou 26, npm e uma sessão local com uso registrado, na raiz deste checkout:
+
+```sh
+npm ci --ignore-scripts
+npm run build
+npm run eco -- report
+npm run eco -- dashboard --region brazil
+```
+
+O painel é uma página HTML offline, não um servidor. Clique em **Exportar PNG** para gerar o cartão sem caminhos, nomes de modelo ou identificadores. Atualize executando o comando novamente. O painel abre a semana por padrão e mostra o histórico inteiro se a semana estiver vazia. Para um pacote instalável, `npm pack` e `npm install -g ./llm-eco-footprint-mcp-0.3.0.tgz`. Isso instala o comando `ecopulse` no PATH; a instalação global é opcional. Não é necessário baixar pacotes com nomes parecidos do registro.
+
+| Comando depois de `npm run eco --` | Resultado |
+|---|---|
+| `report --agent codex` | Última sessão Codex com uso, não necessariamente a conversa atual |
+| `week --region brazil` | Hoje e os seis dias anteriores, horário local |
+| `today`, `month`, `all` | Hoje, trinta dias ou histórico disponível |
+| `watch --agent claude` | Reavalia os arquivos a cada 5 s no terminal; Ctrl+C encerra |
+| `insights --period week` | Relatório, contexto em cache e simulação de entrada sem reuso |
+| `dashboard --no-open` | Caminho do painel com histórico e cenários |
+| `share --period week` | Cartão agregado exportável em PNG |
+
+`--project` limita a saída à pasta atual (não ao repositório pai). Sem filtro, considera todos os projetos locais. `--json` produz JSON para relatórios, `null` sem dados. Use `NO_COLOR=1` ou `ECOPULSE_REDUCED_MOTION=1` para desativar a animação; ela exige terminal interativo de pelo menos 80x16. Região padrão global, resfriamento evaporativo. `--help` lista opções. Comparação sem cache: mantém os tokens e reclassifica leituras como entrada comum, não representa economia garantida.
+
+## Plugins locais
+
+Depois do build, execute **apenas para o cliente escolhido** na raiz. O build prepara a CLI autocontida e o HTML na pasta do plugin. Não instale diretamente de um checkout sem build.
+
+```sh
+claude plugin marketplace add .
+claude plugin install ecopulse@samuel-local
+# ou
+codex plugin marketplace add .
+codex plugin add ecopulse@samuel-local
+```
+
+Reinicie o cliente e confira a aprovação dos hooks. Claude: `/ecopulse:eco`. Codex: selecione a skill `eco` do plugin Ecopulse. O hook `Stop` só processa `transcript_path` se o cliente fornecer um JSONL compatível no diretório autorizado. Grava o resumo local `claude-last.json` ou `codex-last.json`, sem inserir texto na conversa. Se indisponível, use `watch` em outro terminal. A CLI e o hook não fazem chamadas ao modelo; invocar uma skill pelo cliente pode usar tokens.
+
+**Status line opcional do Claude Code:** caso não tenha uma personalizada, mescle `"statusLine": {"type":"command","command":"ecopulse status --region brazil"}` nas configurações após instalar o comando global. Alternativa: use `node C:/caminho/absoluto/dist/cli.js status --region brazil`. O Codex não recebe essa configuração.
+
+## Privacidade e limites
+
+- Origens: `$CLAUDE_CONFIG_DIR/projects` ou `~/.claude/projects`, `$CODEX_HOME/sessions` ou `~/.codex/sessions`. O processo lê os arquivos locais; retém contagens, modelo sanitizado, horário, agente e hashes de projeto e sessão. Não persiste textos, caminhos ou prompts. Os hashes são pseudônimos, não anonimização criptográfica. `--project` filtra após indexação local.
+- `~/.ecopulse/` (ou `ECOPULSE_HOME`) contém cache SQLite por arquivo, relatórios e resumos dos hooks. Para limpar, feche o monitor e remova apenas os artefatos desejados nessa pasta. Arquivos excluídos deixam de contar, mas podem continuar no cache até a limpeza. Não envie HTML, banco ou logs. Revise o PNG antes de postar: período, volumes e cenários ainda são dados pessoais.
+- O histórico usa as datas dos eventos, não a data de cópia. Claude: deduplicação por ID de mensagem no arquivo. Codex: diferenças de contadores cumulativos; leitura e escrita de cache são subtraídas da entrada, raciocínio já pertence à saída. Eventos sem data, contadores inválidos ou decrescentes não entram. Formatos internos, forks, resets, subagentes e cópias de logs podem causar lacunas ou sobreposição. Arquivos modificados são relidos; demais usam o cache. Famílias sem perfil (incluindo GPT não reconhecido) usam aproximação média sinalizada.
+- Testes: `npm test`. Com Chrome e dados dos dois agentes, gere dashboard e share e rode `node scripts/check-ui.mjs` (grava prévias em ECOPULSE_HOME). O código legado e os quatro comandos MCP estão abaixo.
+
+## Servidor MCP original
+
+Projeto desenvolvido no curso **IA para Devs — Programadores do Amanhã**. A ferramenta `analyze_claude_code_session` usa contadores locais do Claude Code para estimar a pegada ecológica.
 
 ## Rodando na sua máquina (para quem clonou o repositório)
 
-Requisitos: Node.js 20+ (LTS) e Claude Code instalado.
+Requisitos: Node.js 24 ou 26 (LTS) e Claude Code instalado.
 
 ```bash
 git clone https://github.com/Samuel-Kepler/llm-eco-footprint-mcp.git
@@ -230,7 +265,7 @@ números, revise as constantes em `benchmarks.ts`.
   provedores) caem no tier `medium`, com aviso explícito de fallback na
   resposta.
 
-## Estrutura do projeto
+## Estrutura do servidor original
 
 ```
 llm-eco-footprint-mcp/
