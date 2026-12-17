@@ -1,0 +1,10 @@
+{
+  "name": "ecopulse",
+  "version": "0.4.2",
+  "license": "MIT",
+  "description": "Relatorios locais de tokens, agua, energia e carbono. Sem telemetria externa.",
+  "author": {
+    "name": "Samuel Kepler"
+  },
+  "skills": "./skills/"
+}

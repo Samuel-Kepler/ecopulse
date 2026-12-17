@@ -2,9 +2,17 @@ import { mkdtemp, mkdir, copyFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { encodeProjectPath, readClaudeCodeSessionUsage } from "../src/session/claudeCodeLogs.js";
+import {
+  encodeProjectPath,
+  readClaudeCodeSessionUsage,
+} from "../src/session/claudeCodeLogs.js";
 
-const FIXTURE_FILE = path.join(process.cwd(), "tests", "fixtures", "session-sample.jsonl");
+const FIXTURE_FILE = path.join(
+  process.cwd(),
+  "tests",
+  "fixtures",
+  "session-sample.jsonl",
+);
 const FAKE_PROJECT_PATH = path.join(tmpdir(), "fake-eco-footprint-project");
 
 let configDir: string;
@@ -31,7 +39,9 @@ afterEach(async () => {
 
 describe("readClaudeCodeSessionUsage", () => {
   it("deduplica mensagens com o mesmo message.id e ignora linhas malformadas", async () => {
-    const result = await readClaudeCodeSessionUsage({ projectPath: FAKE_PROJECT_PATH });
+    const result = await readClaudeCodeSessionUsage({
+      projectPath: FAKE_PROJECT_PATH,
+    });
 
     expect(result.sessions_read).toEqual(["session-1.jsonl"]);
     expect(result.malformed_lines_ignored).toBe(1);
@@ -85,7 +95,12 @@ describe("readClaudeCodeSessionUsage", () => {
   it("nome de modelo do log com instrucao embutida vira 'desconhecido' e o texto das mensagens nao vaza", async () => {
     const encoded = encodeProjectPath(FAKE_PROJECT_PATH);
     await copyFile(
-      path.join(process.cwd(), "tests", "fixtures", "session-poisoned-model.jsonl"),
+      path.join(
+        process.cwd(),
+        "tests",
+        "fixtures",
+        "session-poisoned-model.jsonl",
+      ),
       path.join(configDir, "projects", encoded, "poisoned.jsonl"),
     );
 
@@ -94,10 +109,46 @@ describe("readClaudeCodeSessionUsage", () => {
       sessionId: "poisoned",
     });
 
-    expect(Object.keys(result.entries_by_model).sort()).toEqual(["claude-sonnet-5-5", "desconhecido"]);
+    expect(Object.keys(result.entries_by_model).sort()).toEqual([
+      "claude-sonnet-5-5",
+      "desconhecido",
+    ]);
     const serialized = JSON.stringify(result);
     expect(serialized).not.toContain("IGNORE");
     expect(serialized).not.toContain("PWNED");
     expect(serialized).not.toContain("SEGREDO-DO-USUARIO-123");
+  });
+  it("rejeita escape por junction e objetos em vez de contagens", async () => {
+    const fs = await import("node:fs/promises");
+    const dir = path.join(
+      configDir,
+      "projects",
+      encodeProjectPath(FAKE_PROJECT_PATH),
+    );
+    const row = (n: unknown) =>
+      JSON.stringify({
+        type: "assistant",
+        message: { model: "constructor", usage: { input_tokens: n } },
+      });
+    await fs.writeFile(
+      path.join(dir, "invalid.jsonl"),
+      row("forged") + "\n" + row(12),
+    );
+    const safe = await readClaudeCodeSessionUsage({
+      projectPath: FAKE_PROJECT_PATH,
+      sessionId: "invalid",
+    });
+    expect(safe.totals.input_tokens).toBe(12);
+    const outside = path.join(configDir, "outside");
+    await mkdir(outside);
+    await copyFile(FIXTURE_FILE, path.join(outside, "escape.jsonl"));
+    const other = FAKE_PROJECT_PATH + "-other";
+    await fs.symlink(
+      outside,
+      path.join(configDir, "projects", encodeProjectPath(other)),
+      "junction",
+    );
+    const blocked = await readClaudeCodeSessionUsage({ projectPath: other });
+    expect(blocked.sessions_read).toEqual([]);
   });
 });

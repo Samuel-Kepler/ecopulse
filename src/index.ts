@@ -12,7 +12,7 @@ import { registerAnalyzeSessionTool } from "./tools/analyzeSession.js";
 
 const server = new McpServer({
   name: "llm-eco-footprint-mcp",
-  version: "0.2.0",
+  version: "0.4.2",
 });
 
 registerCalculateFootprintTool(server);

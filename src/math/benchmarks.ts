@@ -17,7 +17,7 @@ export const E_TOKEN_PER_1K_OUTPUT: Record<ModelFamily, Range> = {
 };
 
 // Peso relativo de 1 token de ENTRADA frente a 1 token de SAIDA.
-// (1 token de entrada consome ~1/4 da energia de 1 token de saida)
+// Hipotese de ponderacao, nao uma proporcao medida.
 export const INPUT_WEIGHT = 0.25;
 
 // Peso relativo de 1 token LIDO do cache frente a 1 token de SAIDA.
@@ -53,7 +53,7 @@ export const REGION_PRESETS: Record<Region, RegionPreset> = {
   us: { carbon_intensity_g_per_kwh: 370, ewif_l_per_kwh: 3.1 },
   eu: { carbon_intensity_g_per_kwh: 250, ewif_l_per_kwh: 2.5 },
   // Em matrizes com muita hidreletrica, o EWIF depende fortemente do metodo
-  // de calculo (evaporacao de reservatorios). O valor abaixo e conservador.
+  // de calculo (evaporacao de reservatorios). Valor hipotetico, nao oficial.
   brazil: { carbon_intensity_g_per_kwh: 90, ewif_l_per_kwh: 3.1 },
 };
 
@@ -70,7 +70,7 @@ export const TRANSPARENCY_NOTE =
   "comparativa, nao como medicao.";
 
 export const SANITY_CHECK_NOTE =
-  "Checagem de sanidade: a Epoch AI (2025) estimou ~0,3 Wh para uma consulta " +
-  "tipica ao GPT-4o (algumas centenas de tokens de saida), compativel com " +
-  "~0,6 Wh (0,0006 kWh) por 1.000 tokens de saida. O Google (ago/2025) reportou " +
-  "~0,24 Wh e ~0,26 mL de agua por prompt mediano do Gemini.";
+  "Contexto, nao calibracao: a Epoch AI estimou ~0,3 Wh por consulta tipica " +
+  "ao GPT-4o. O Google reportou ~0,24 Wh e ~0,26 mL por prompt mediano de " +
+  "texto do Gemini Apps. Esses dados nao validam os pesos por token. " +
+  "Consulte docs/METODOLOGIA.md para fontes e limites.";

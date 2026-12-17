@@ -1,0 +1,4 @@
+{"type": "turn_context", "payload": {"model": "gpt-6.2-sol", "cwd": "SECRET"}}
+{"timestamp": "2026-01-01T12:00:00Z", "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 100, "cached_input_tokens": 60, "output_tokens": 10, "reasoning_output_tokens": 4}}}}
+{"timestamp": "2026-01-01T12:00:00Z", "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 100, "cached_input_tokens": 60, "output_tokens": 10, "reasoning_output_tokens": 4}}}}
+{"timestamp": "2026-01-02T12:00:00Z", "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 400, "cached_input_tokens": 140, "output_tokens": 55, "reasoning_output_tokens": 4}}}}
